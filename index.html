@@ -1,5 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>مليون دينار جبل طارق</title>
+<!doctype html><html lang="ar" dir="rtl"><head><title>مليون دينار جبل طارق</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body><title>مليون دينار جبل طارق</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&family=Tajawal:wght@400;500;800&display=swap">
 <style>
@@ -307,7 +306,7 @@ const BANK={
 </script>
 <script>
 const VALUES=[1000,2000,3000,4000,5000,10000,15000,20000,30000,40000,60000,80000,110000,150000,200000,270000];
-const LIMIT=30, LOCAL_PIN="7391", FIRST_FRIDAY=Date.UTC(2026,10,27);
+const LIMIT=30, LOCAL_PIN=null, FIRST_FRIDAY=Date.UTC(2026,10,27);
 const view=document.getElementById('view'), head=document.getElementById('head');
 const mem={};
 const store={get(k,d){try{const v=localStorage.getItem('jt_'+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}},
@@ -335,7 +334,8 @@ const sorted=l=>[...l].sort((a,b)=>b.p-a.p||a.t-b.t);
 const same=(a,b)=>a.w===b.w&&a.g===b.g&&norm(a.n)===norm(b.n);
 function standing(all,r){const l=sorted(all.filter(x=>x.w===r.w&&x.g===r.g)),i=l.findIndex(x=>same(x,r));return{result:l[i],rank:i+1,total:l.length}}
 /* ONLINE: داخل Google Apps Script تُحفظ النتائج في جدول مشترك. غير ذلك تُحفظ على هذا الجهاز فقط */
-const ONLINE=typeof google!=='undefined'&&!!(google.script&&google.script.run);
+const API_URL='https://script.google.com/macros/s/AKfycbxelMh1UoJVQhvQtvvfsHst82FMSTINZz9Cglhhnc2xqvRSUSB6kShJtb3SmwtJae8FEA/exec'; /* ضع هنا رابط Web app من Google بين علامتي التنصيص */
+const GAS=typeof google!=='undefined'&&!!(google.script&&google.script.run), ONLINE=GAS||!!API_URL;
 const LOCAL={
   status(q){const w=week(),all=store.get('results',[]),r=q&&all.find(x=>same(x,{w:w.id,g:q.g,n:q.n}));
     return{week:w.id,set:w.set,open:w.isFriday||store.get('open','')===w.id,played:r?standing(all,r):null}},
@@ -347,8 +347,20 @@ const LOCAL={
 };
 function api(fn,arg){return new Promise((ok,no)=>{
   if(!ONLINE){try{ok(LOCAL[fn](arg))}catch(e){no(e)}return}
-  google.script.run.withSuccessHandler(ok).withFailureHandler(no)['api_'+fn](arg);
+  if(GAS){google.script.run.withSuccessHandler(ok).withFailureHandler(no)['api_'+fn](arg);return}
+  fetch(API_URL,{method:'POST',body:JSON.stringify({fn,arg})}).then(r=>r.json()).then(j=>j.error?no(new Error(j.error)):ok(j.data)).catch(no);
 })}
+/* إرسال النتائج المحفوظة سابقاً على هذا الجهاز إلى جدول المعلم */
+async function sync(){
+  if(!API_URL)return;
+  const key=r=>[r.w,r.g,norm(r.n)].join('|');
+  for(const r of store.get('results',[])){
+    if(store.get('synced',[]).includes(key(r)))continue;
+    try{const s=await api('submit',r);if(!s||!s.result)continue;
+      store.set('synced',[...store.get('synced',[]),key(r)]);store.set('mine',{n:r.n,g:r.g});
+      const box=view.querySelector('#err');if(box)box.textContent='تم إرسال نتيجة '+r.n+' إلى المعلم.'}catch(e){}
+  }
+}
 const NET='تعذر الاتصال. تأكد من الإنترنت ثم حاول مرة أخرى.';
 
 function home(){
@@ -480,7 +492,6 @@ function panel(pin,d,w,g,note){
   $('#cancel').onclick=()=>{store.set('current',null);store.set('pending',null);$('#err2').textContent='أُلغيت المحاولة.'};
   let sure=false;$('#wipe').onclick=e=>{if(!sure){sure=true;e.target.textContent='اضغط مرة ثانية لتأكيد المسح';return}act('wipe','مُسحت نتائج هذا الأسبوع.')};
 }
-home();
+home();sync();
 </script>
-
 </body></html>
